@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>💖 Vintage Photo Booth 💖</title>
+    <style>
+        body {
+            font-family: 'Comic Sans MS', cursive, sans-serif;
+            background: linear-gradient(135deg, #f8d7da, #d3c4b4, #c0c0c0); /* pale pink → warm brown → soft grey */
+            background-size: cover;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 20px;
+            color: #ffe6f0;
+            text-shadow: 2px 2px #800040;
+        }
+
+        /* Layout */
+        #mainContent {
+            display: flex;
+            gap: 30px;
+            align-items: flex-start;
+        }
+
+        /* Options List Panel */
+        #optionsPanel {
+            background: linear-gradient(145deg, #ffb3c6, #ff99b9);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            min-width: 160px;
+        }
+
+        #optionsPanel h2 {
+            text-align: center;
+            font-size: 1.3em;
+            margin-bottom: 5px;
+            color: #800040;
+        }
+
+        /* Pretty Buttons */
+        .pretty-btn {
+            padding: 10px 15px;
+            border-radius: 25px;
+            border: none;
+            font-size: 1em;
+            background: linear-gradient(145deg, #ffd6e0, #ff99b9);
+            color: black;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            transition: all 0.2s ease;
+        }
+
+        .pretty-btn:hover {
+            background: linear-gradient(145deg, #ffb3c6, #ff80a1);
+            box-shadow: 0 6px 15px rgba(0,0,0,0.3);
+            transform: translateY(-2px);
+        }
+
+        input[type="number"] {
+            border-radius: 15px;
+            padding: 8px;
+            border: none;
+            font-size: 1em;
+            text-align: center;
+            background-color: #ffe6f0;
+            color: black;
+        }
+
+        /* Video Booth */
+        #booth {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+        }
+
+        #video {
+            border-radius: 15px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+            border: 5px solid #ffb3c6;
+            width: 480px;
+            height: auto;
+            transform: scaleX(-1); /* Start mirrored */
+        }
+
+        #timer {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 4em;
+            font-weight: bold;
+            color: yellow;
+            text-shadow: 2px 2px 8px black;
+            display: none;
+        }
+
+        /* Filter Buttons */
+        #filterButtons {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .filter-btn {
+            background: linear-gradient(145deg, #ffd6e0, #ff99b9);
+            color: black;
+            padding: 6px 10px;
+            border-radius: 20px;
+            cursor: pointer;
+            border: none;
+            font-size: 0.9em;
+            transition: 0.2s;
+        }
+
+        .filter-btn:hover {
+            background: linear-gradient(145deg, #ffb3c6, #ff80a1);
+        }
+
+        .filter-btn.active {
+            border: 2px solid yellow;
+            background: linear-gradient(145deg, #ffe6f0, #ffb3c6);
+        }
+
+        /* Photo Strip */
+        #strip {
+            background-color: #ffccdd;
+            border-radius: 10px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            min-width: 200px;
+        }
+
+        .photo {
+            border-radius: 8px;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.4);
+            border: 3px solid #ffc0cb;
+        }
+    </style>
+</head>
+<body>
+    <h1>💖 Vintage Photo Booth 💖</h1>
+
+    <div id="mainContent">
+        <!-- Left Options Panel -->
+        <div id="optionsPanel">
+            <h2>📸 Options</h2>
+            <input type="number" id="photoCount" min="2" max="6" value="4">
+            <button id="start" class="pretty-btn">🎬 Start Session</button>
+            <button id="retake" class="pretty-btn">🔄 Retake</button>
+            <button id="invertCamera" class="pretty-btn">🔄 Invert Camera</button>
+        </div>
+
+        <!-- Middle Booth Area -->
+        <div id="booth">
+            <video id="video" autoplay playsinline></video>
+            <div id="timer"></div>
+            <div id="filterButtons"></div>
+        </div>
+
+        <!-- Right Photo Strip -->
+        <div id="strip"></div>
+    </div>
+
+    <script>
+        const video = document.getElementById('video');
+        const filterButtonsContainer = document.getElementById('filterButtons');
+        const photoCountInput = document.getElementById('photoCount');
+        const startButton = document.getElementById('start');
+        const retakeButton = document.getElementById('retake');
+        const invertButton = document.getElementById('invertCamera');
+        const stripContainer = document.getElementById('strip');
+        const timerDisplay = document.getElementById('timer');
+
+        let sessionActive = false;
+        let currentFilter = "none";
+        let mirrored = true;
+
+        const filters = [
+            { name: "No Filter", css: "none" },
+            { name: "Grayscale", css: "grayscale(100%)" },
+            { name: "Sepia", css: "sepia(100%)" },
+            { name: "Invert", css: "invert(100%)" },
+            { name: "High Contrast", css: "contrast(200%)" },
+            { name: "Vintage Glow", css: "sepia(60%) contrast(120%) brightness(105%) saturate(120%)" },
+            { name: "Clarendon", css: "brightness(1.2) contrast(1.35)" },
+            { name: "Juno", css: "contrast(1.15) saturate(1.4) hue-rotate(-10deg)" },
+            { name: "Lark", css: "brightness(1.1) saturate(1.2) hue-rotate(10deg)" },
+            { name: "Valencia", css: "sepia(0.1) brightness(1.08) contrast(1.05) saturate(1.1)" },
+            { name: "Gingham", css: "brightness(1.05) contrast(0.95) sepia(0.04)" }
+        ];
+
+        // Create filter buttons
+        filters.forEach((f, index) => {
+            const btn = document.createElement('button');
+            btn.textContent = f.name;
+            btn.classList.add('filter-btn');
+            if (index === 0) btn.classList.add('active');
+            btn.addEventListener('click', () => {
+                currentFilter = f.css;
+                video.style.filter = f.css;
+                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+            });
+            filterButtonsContainer.appendChild(btn);
+        });
+
+        // Get camera feed
+        navigator.mediaDevices.getUserMedia({ video: true })
+            .then(stream => { video.srcObject = stream; })
+            .catch(err => { console.error("Camera access denied:", err); });
+
+        function captureImage() {
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+
+            if (mirrored) {
+                ctx.translate(canvas.width, 0);
+                ctx.scale(-1, 1);
+            }
+
+            ctx.filter = currentFilter;
+            ctx.drawImage(video, 0, 0);
+            return canvas;
+        }
+
+        async function showCountdown(seconds) {
+            for (let i = seconds; i > 0; i--) {
+                timerDisplay.textContent = i;
+                timerDisplay.style.display = "block";
+                await new Promise(resolve => setTimeout(resolve, 1000));
+            }
+            timerDisplay.textContent = "😊 Smile!";
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            timerDisplay.style.display = "none";
+        }
+
+        async function startSession() {
+            if (sessionActive) return;
+            sessionActive = true;
+            stripContainer.innerHTML = "";
+            const totalPhotos = parseInt(photoCountInput.value);
+
+            for (let i = 0; i < totalPhotos; i++) {
+                await showCountdown(3);
+                const img = document.createElement('img');
+                img.src = captureImage().toDataURL('image/png');
+                img.classList.add('photo');
+                img.width = 180;
+                stripContainer.appendChild(img);
+            }
+
+            sessionActive = false;
+        }
+
+        function retake() {
+            stripContainer.innerHTML = "";
+            sessionActive = false;
+        }
+
+        function invertCamera() {
+            mirrored = !mirrored;
+            video.style.transform = mirrored ? "scaleX(-1)" : "scaleX(1)";
+        }
+
+        startButton.addEventListener('click', startSession);
+        retakeButton.addEventListener('click', retake);
+        invertButton.addEventListener('click', invertCamera);
+    </script>
+</body>
+</html>
+            
